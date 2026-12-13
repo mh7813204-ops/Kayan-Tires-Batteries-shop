@@ -81,6 +81,7 @@ footer{background:var(--bk);color:#cfcfd6;font-size:14px;padding:26px 16px;margi
 .ttl::before{content:"";display:inline-block;width:5px;height:18px;background:var(--or);border-radius:3px;margin-left:8px;vertical-align:-2px}
 #toast{display:none;position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--bk);color:#fff;border:1px solid var(--or);padding:12px 18px;border-radius:14px;font-weight:700;z-index:99;max-width:90%;text-align:center}
 .szb{display:flex;gap:8px;flex-wrap:wrap;max-width:520px}.szb select{flex:1;min-width:92px;border-radius:30px;border:0;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.35)}.szc{color:#cfcfcf;margin-bottom:8px;font-weight:600}
+#errbar{display:none;background:#d93636;color:#fff;font-weight:700;text-align:center;padding:10px 12px;font-size:13px;line-height:1.7}
 #demobar{display:none;background:var(--or);color:#000;text-align:center;font-weight:800;font-size:13px;padding:6px 10px}
 .lg{width:46px;height:46px;border-radius:12px;object-fit:cover;background:#000}
 .lg2{width:120px;height:120px;border-radius:20px;object-fit:cover;margin-bottom:12px}
@@ -90,6 +91,7 @@ footer{background:var(--bk);color:#cfcfd6;font-size:14px;padding:26px 16px;margi
 <body>
 <header><div class="logo"><img class="lg" data-lg alt="كيان"><div>كيان<small>للإطارات والبطاريات</small></div></div><div class="hn" id="nav"></div></header>
 <div id="demobar">نسخة تجريبية للعرض · البيانات والأوردرات هنا وهمية</div>
+<div id="errbar"></div>
 <main id="app"></main>
 <div id="toast"></div>
 <footer><div style="text-align:center"><img class="lg2" data-lg alt="كيان"></div><div class="ft"><h4>📍 فروعنا فى خدمتكم:</h4><div>1️⃣ 43 شارع المقريزي، مصر الجديدة.</div><div>2️⃣ 59 شارع المقريزي، مصر الجديدة.</div><div>3️⃣ 9 شارع الفيروز، عين شمس الشرقية، بجوار الشارع الجديد (الكيلو 7).</div><div>4️⃣ مدينه المستقبل داخل ستريب مول بجوار برايم مارت الشروق القاهره.</div><h4>📞 للتواصل والاستفسار:</h4><div>• فرع مصر الجديدة: <a href="tel:01111702723">011 11702723</a></div><div>• فرع عين شمس: <a href="tel:01100987187">01100987187</a></div><div>• فرع مدينة المستقبل: <a href="tel:01111959156">01111959156</a></div><div class="slg">كيان.. جودة، أداء، أمان 🛞</div></div></footer>
@@ -124,12 +126,13 @@ function items(){var m={};P.forEach(function(p){m['products/'+p.id]=p});CODES.fo
  Object.keys(S.logos||{}).forEach(function(b){m['logos/'+encodeURIComponent(b)]={name:b,data:S.logos[b]}});m['settings/main']={wa:S.wa||''};
  if(MODE!='store')O.forEach(function(o){m['orders/'+o.id]=o});return m}
 function markSynced(){var m=items();Object.keys(m).forEach(function(k){snap[k]=JSON.stringify(m[k])})}
-async function syncAll(){if(!FB||!FB.auth.currentUser||syncing)return;syncing=true;
+var failUntil=0;
+async function syncAll(){if(!FB||!FB.auth.currentUser||syncing||Date.now()<failUntil)return;syncing=true;
  try{var F=FB.F,db=FB.db,m=items(),ops=[];
   Object.keys(m).forEach(function(k){var j=JSON.stringify(m[k]);if(snap[k]!==j){var d=JSON.parse(j);ops.push(F.setDoc(F.doc(db,k),d).then(function(){snap[k]=j}));
    if(k.indexOf('orders/')==0)ops.push(F.setDoc(F.doc(db,'tracks',d.id+'_'+d.phone),{st:d.st,ts:d.ts,bat:!!d.bat}))}});
   Object.keys(snap).forEach(function(k){if(/^(products|codes|logos)\//.test(k)&&!(k in m)){ops.push(F.deleteDoc(F.doc(db,k)).then(function(){delete snap[k]}))}});
-  await Promise.all(ops)}catch(e){toast('تعذر الحفظ ('+(e.code||e.message)+')');console.error(e)}
+  await Promise.all(ops);errHide()}catch(e){failUntil=Date.now()+10000;errShow(e);toast('تعذر الحفظ ('+(e.code||e.message)+')');console.error(e)}
  syncing=false;if(later){var l=later;later=null;applyOrders(l)}if(laterP){var lp=laterP;laterP=null;applyProducts(lp)}}
 function applyOrders(l){if(knownO){l.forEach(function(o){if(!knownO[o.id])toast('📦 أوردر جديد #'+o.id+' - '+o.name)})}
  knownO={};l.forEach(function(o){knownO[o.id]=1;snap['orders/'+o.id]=JSON.stringify(o)});O=l;
@@ -279,7 +282,7 @@ function adminView(a){
  a.innerHTML='<div class="stat"><div><b>'+n(sales)+'</b>المبيعات (ج)</div><div><b>'+O.length+'</b>أوردرات</div><div><b>'+low+'</b>قربت تخلص</div></div>'+
  '<div class="card"><b>إضافة منتج</b><div class="row" style="margin-top:8px"><select id="ac"><option value="tire">كاوتش</option><option value="bat">بطارية</option></select><input id="ab" placeholder="الماركة"></div><div class="row"><input id="as" placeholder="المقاس / الأمبير"><input id="ay" type="number" placeholder="سنة الإنتاج"></div><div class="row"><input id="ao" type="number" placeholder="السعر قبل الخصم (اختياري)"><input id="ap" type="number" placeholder="السعر الحالي"></div><div class="row"><input id="aq" type="number" placeholder="الكمية"><input id="ae" placeholder="وصف (ضمان..)"></div>'+
  '<div class="row" style="align-items:center"><input class="file" type="file" accept="image/*" onchange="upNew(this)"><span id="np"></span></div><button class="btn full" onclick="addP()">إضافة المنتج</button></div>'+
- (P.length?'':'<div class="card"><b>المتجر فاضي</b><button class="btn full" onclick="seedDemo()">إضافة منتجات تجريبية</button></div>')+reports()+'<div class="card"><b>شعارات الماركات</b>'+[...new Set(P.map(function(p){return p.brand}))].map(function(b){return '<div class="pr" style="margin-top:8px"><span style="display:flex;align-items:center;gap:8px">'+(lg(b)?'<img class="bl" style="width:40px;height:40px;margin:0" src="'+lg(b)+'" alt="">':'')+'<b>'+esc(b)+'</b></span><label class="btn g" style="margin:0;padding:6px 12px;font-size:13px">'+(lg(b)?'تغيير الشعار':'رفع شعار')+'<input type="file" accept="image/*" hidden data-b="'+esc(b)+'" onchange="upLogo(this.dataset.b,this)"></label></div>'}).join('')+'</div>'+
+ (MODE!='all'?'<div class="card"><b>حالة الحفظ</b><div class="mut">الحساب الحالي: '+esc(curEmail())+'</div><button class="btn full" onclick="testWrite()">فحص الحفظ</button></div>':'')+(P.length?'':'<div class="card"><b>المتجر فاضي</b><button class="btn full" onclick="seedDemo()">إضافة منتجات تجريبية</button></div>')+reports()+'<div class="card"><b>شعارات الماركات</b>'+[...new Set(P.map(function(p){return p.brand}))].map(function(b){return '<div class="pr" style="margin-top:8px"><span style="display:flex;align-items:center;gap:8px">'+(lg(b)?'<img class="bl" style="width:40px;height:40px;margin:0" src="'+lg(b)+'" alt="">':'')+'<b>'+esc(b)+'</b></span><label class="btn g" style="margin:0;padding:6px 12px;font-size:13px">'+(lg(b)?'تغيير الشعار':'رفع شعار')+'<input type="file" accept="image/*" hidden data-b="'+esc(b)+'" onchange="upLogo(this.dataset.b,this)"></label></div>'}).join('')+'</div>'+
  '<div class="card"><b>أكواد الخصم</b>'+CODES.map(function(x,i){return '<div class="pr" style="margin-top:8px"><span><b>'+esc(x.c)+'</b> · '+x.p+'%</span><button class="btn d" onclick="CODES.splice('+i+',1);save();render()">حذف</button></div>'}).join('')+'<div class="row" style="margin:10px 0 0"><input id="kc" placeholder="الكود"><input id="kp" type="number" placeholder="نسبة %"><button class="btn" onclick="addC()">إضافة</button></div></div>'+
  P.map(function(p){return '<div class="card"><div class="pr" style="justify-content:flex-start"><div class="th" style="overflow:hidden">'+im(p)+'</div><div><b>'+esc(p.brand)+' · '+esc(p.size)+'</b> <span class="mut">'+(p.hidden?'(مخفي)':'')+'</span><br><label class="btn g" style="display:inline-block;margin:4px 0 0;padding:4px 10px;font-size:12px">تغيير الصورة<input type="file" accept="image/*" hidden onchange="upImg('+p.id+',this)"></label></div></div>'+
  '<div class="row" style="margin-top:8px"><input type="number" value="'+(p.old||'')+'" placeholder="قبل" title="السعر قبل" onchange="pid('+p.id+').old=+this.value;save()"><input type="number" value="'+p.price+'" title="السعر بعد" onchange="pid('+p.id+').price=+this.value;save()"><input type="number" value="'+p.qty+'" title="الكمية" onchange="pid('+p.id+').qty=+this.value;save()"></div><div class="row" style="margin:0"><button class="btn g" onclick="pid('+p.id+').hidden=!pid('+p.id+').hidden;save();render()">'+(p.hidden?'إظهار':'إخفاء')+'</button><button class="btn d" onclick="delProd('+p.id+')">'+(delPend==p.id?'تأكيد الحذف؟':'حذف')+'</button></div></div>'}).join('')+
@@ -299,7 +302,7 @@ async function delProd(id){if(delPend!=id){delPend=id;render();return}delPend=nu
 async function saveWa(){var v=trk(document.getElementById('wa').value).replace(/\D/g,'');
  if(v&&!/^01\d{9}$/.test(v)){toast('اكتب رقم موبايل صحيح من 11 رقم');return}S.wa=v;
  if(MODE=='all'){save();toast('تم الحفظ ✓');return}
- try{await FB.F.setDoc(FB.F.doc(FB.db,'settings','main'),{wa:S.wa});snap['settings/main']=JSON.stringify({wa:S.wa});toast('تم الحفظ ✓')}catch(e){toast('تعذر الحفظ ('+(e.code||e.message)+')');console.error(e)}}
+ try{await FB.F.setDoc(FB.F.doc(FB.db,'settings','main'),{wa:S.wa});snap['settings/main']=JSON.stringify({wa:S.wa});errHide();toast('تم الحفظ ✓')}catch(e){errShow(e);toast('تعذر الحفظ ('+(e.code||e.message)+')');console.error(e)}}
 function stockAdj(lines,sg){(lines||[]).forEach(function(l){var p=pid(l.id);if(!p)return;p.qty=Math.max(0,p.qty+sg*l.q);
  if(MODE!='all'&&FB){snap['products/'+p.id]=JSON.stringify(p);FB.F.updateDoc(FB.F.doc(FB.db,'products',String(p.id)),{qty:FB.F.increment(sg*l.q)}).catch(function(e){console.error(e)})}})}
 function applyProducts(l){P=l;Object.keys(snap).forEach(function(k){if(k.indexOf('products/')==0)delete snap[k]});l.forEach(function(p){snap['products/'+p.id]=JSON.stringify(p)});
@@ -366,6 +369,10 @@ function setF(k,v){if(k=='w'){fw=v;fh='';fr=''}else if(k=='h'){fh=v;fr=''}else f
 function clrF(){fw=fh=fr='';render()}
 function sizeBar(){var f=function(k,lab,cur,pre){return '<select data-k="'+k+'" onchange="setF(this.dataset.k,this.value)"><option value="">'+lab+'</option>'+szOpts(k).map(function(v){return '<option value="'+v+'"'+(cur==v?' selected':'')+'>'+pre+v+'</option>'}).join('')+'</select>'};
  return '<div class="szc">اختار مقاس الكاوتش</div><div class="szb">'+f('w','العرض',fw,'')+f('h','الارتفاع',fh,'')+f('r','الجنط',fr,'R')+((fw||fh||fr)?'<button class="btn g" onclick="clrF()">مسح</button>':'')+'</div>'}
+function curEmail(){return FB&&FB.auth.currentUser?FB.auth.currentUser.email:'—'}
+function errShow(e){var b=document.getElementById('errbar');b.textContent='⚠ الحفظ مش شغال ('+(e&&(e.code||e.message)||'خطأ')+') · الحساب الحالي: '+curEmail()+' · لازم الإيميل ده يكون مكتوب بالظبط في قواعد Firestore';b.style.display='block'}
+function errHide(){document.getElementById('errbar').style.display='none'}
+async function testWrite(){failUntil=0;try{await FB.F.setDoc(FB.F.doc(FB.db,'settings','ping'),{t:Date.now()});errHide();toast('الحفظ شغال ✓ · الحساب: '+curEmail())}catch(e){errShow(e);console.error(e)}}
 document.querySelectorAll('[data-lg]').forEach(function(i){i.src=LOGO});
 var fl=document.createElement('link');fl.rel='icon';fl.href=LOGO;document.head.appendChild(fl);
 if(MODE=='admin'||MODE=='orders')document.querySelector('footer').style.display='none';
