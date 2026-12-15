@@ -383,7 +383,7 @@ function curEmail(){return FB&&FB.auth.currentUser?FB.auth.currentUser.email:'�
 function errShow(e){var b=document.getElementById('errbar');b.textContent='⚠ الحفظ مش شغال ('+(e&&(e.code||e.message)||'خطأ')+') · الحساب الحالي: '+curEmail()+' · لازم الإيميل ده يكون مكتوب بالظبط في قواعد Firestore';b.style.display='block'}
 function errHide(){document.getElementById('errbar').style.display='none'}
 async function testWrite(){failUntil=0;try{await FB.F.setDoc(FB.F.doc(FB.db,'settings','ping'),{t:Date.now()});errHide();toast('الحفظ شغال ✓ · الحساب: '+curEmail())}catch(e){errShow(e);console.error(e)}}
-var VER='v14',DIAG='',WA_FIXED='01013126988';
+var VER='v15',DIAG='',WA_FIXED='01013126988';
 function pendingCount(){var m=items(),n=0;Object.keys(m).forEach(function(k){if(snap[k]!==JSON.stringify(m[k]))n++});Object.keys(snap).forEach(function(k){if(/^(products|codes|logos)\//.test(k)&&!(k in m))n++});return n}
 async function diag(){var F=FB.F,db=FB.db,L=['الإصدار: '+VER,'الحساب: '+curEmail(),'المشروع: '+FBCFG.projectId];
  try{var ps=await F.getDocs(F.collection(db,'products'));L.push('منتجات في القاعدة: '+ps.docs.length+' | في الصفحة: '+P.length)}catch(e){L.push('قراءة المنتجات فشلت: '+(e.code||e.message))}
@@ -422,6 +422,7 @@ async function bulkProds(el){var fs=[].slice.call(el.files),ok=0,bad=[];
 (function(){var t={admin:'لوحة الإدارة – كيان',orders:'متابعة الأوردرات – كيان'}[MODE];if(t){document.title=t;var m=document.createElement('meta');m.name='robots';m.content='noindex,nofollow';document.head.appendChild(m)}})();
 function freeCode(o){if(!o||!o.code)return;var k=o.code+'_'+o.phone;if(MODE=='all'){if(S.used)delete S.used[k];return}
  if(FB&&FB.auth.currentUser)FB.F.deleteDoc(FB.F.doc(FB.db,'used',k)).catch(function(e){console.error(e)})}
+(function(){try{if(typeof location!='undefined'&&typeof history!='undefined'&&history.replaceState&&MODE!='all'&&/\/index\.html$/i.test(location.pathname)){history.replaceState(null,'',location.pathname.replace(/index\.html$/i,'')+(location.search||'')+(location.hash||''))}}catch(e){}})();
 document.querySelectorAll('[data-lg]').forEach(function(i){i.src=LOGO});
 var fl=document.createElement('link');fl.rel='icon';fl.href=LOGO;document.head.appendChild(fl);
 if(MODE=='admin'||MODE=='orders')document.querySelector('footer').style.display='none';
