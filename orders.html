@@ -311,7 +311,7 @@ function nav(){
  var t=[['shop','المتجر'],['cart','السلة'],['orders','الأوردرات'],['admin','الأدمن']];
  document.getElementById('nav').innerHTML=t.map(function(x){return '<button class="'+(tab==x[0]?'on':'')+'" onclick="go(\''+x[0]+'\')">'+x[1]+(x[0]=='cart'&&cc()?'<span class="bd">'+cc()+'</span>':'')+'</button>'}).join('');
 }
-function go(t){tab=t;done=0;render();scrollTo(0,0)}
+function go(t){tab=t;done=0;if(t=='offers'){clearF();fyr=''}render();scrollTo(0,0)}
 function render(){
  nav();var a=document.getElementById('app');
  if(tab=='shop'){shopView(a)}else if(tab=='brands')brandsView(a);else if(tab=='offers')offersView(a);else if(tab=='about')aboutView(a);else if(tab=='cart')cartView(a);
@@ -488,7 +488,7 @@ function curEmail(){return FB&&FB.auth.currentUser?FB.auth.currentUser.email:'�
 function errShow(e){var b=document.getElementById('errbar');b.textContent='⚠ الحفظ مش شغال ('+(e&&(e.code||e.message)||'خطأ')+') · الحساب الحالي: '+curEmail()+' · تأكد من رابط جوجل شيت وكلمة المرور';b.style.display='block'}
 function errHide(){document.getElementById('errbar').style.display='none'}
 async function testWrite(){failUntil=0;try{await FB.F.setDoc(FB.F.doc(FB.db,'settings','ping'),{t:Date.now()});errHide();toast('الحفظ شغال ✓ · الحساب: '+curEmail())}catch(e){errShow(e);console.error(e)}}
-var VER='v42',DIAG='',WA_FIXED='01013126988';
+var VER='v43',DIAG='',WA_FIXED='01013126988';
 function pendingCount(){var m=items(),n=0;Object.keys(m).forEach(function(k){if(snap[k]!==JSON.stringify(m[k]))n++});Object.keys(snap).forEach(function(k){if(/^(products|codes|logos)\//.test(k)&&!(k in m))n++});return n}
 async function diag(){var F=FB.F,db=FB.db,L=['الإصدار: '+VER,'الحساب: '+curEmail(),'المشروع: '+FBCFG.projectId];
  try{var ps=await F.getDocs(F.collection(db,'products'));L.push('منتجات في القاعدة: '+ps.docs.length+' | في الصفحة: '+P.length)}catch(e){L.push('قراءة المنتجات فشلت: '+(e.code||e.message))}
