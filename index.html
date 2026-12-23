@@ -224,7 +224,7 @@ async function syncAll(){if(!FB||!FB.auth.currentUser||syncing||Date.now()<failU
   Object.keys(snap).forEach(function(k){if(/^(products|codes|logos)\//.test(k)&&!(k in m)){ops.push(F.deleteDoc(F.doc(db,k)).then(function(){delete snap[k]}))}});
   await Promise.all(ops);errHide()}catch(e){failUntil=Date.now()+10000;errShow(e);toast('تعذر الحفظ ('+(e.code||e.message)+')');console.error(e)}
  syncing=false;if(later){var l=later;later=null;applyOrders(l)}if(laterP){var lp=laterP;laterP=null;applyProducts(lp)}}
-function applyOrders(l){if(MODE!='all'&&pendingCount()){later=l;return}if(knownO){l.forEach(function(o){if(!knownO[o.id])toast('📦 أوردر جديد #'+o.id+' - '+o.name)})}
+function applyOrders(l){l=l.filter(function(o){return !DELD[o.id]});if(MODE!='all'&&pendingCount()){later=l;return}if(knownO){l.forEach(function(o){if(!knownO[o.id])toast('📦 أوردر جديد #'+o.id+' - '+o.name)})}
  knownO={};l.forEach(function(o){knownO[o.id]=1;snap['orders/'+o.id]=JSON.stringify(o)});O=l;
  var ae=document.activeElement;if(!(ae&&/INPUT|SELECT|TEXTAREA/.test(ae.tagName)))render()}
 function idbGet(k){return new Promise(function(r){try{var q=indexedDB.open('kayan',1);q.onupgradeneeded=function(){q.result.createObjectStore('c')};q.onsuccess=function(){try{var g=q.result.transaction('c').objectStore('c').get(k);g.onsuccess=function(){r(g.result)};g.onerror=function(){r(null)}}catch(e){r(null)}};q.onerror=function(){r(null)}}catch(e){r(null)}})}
@@ -458,8 +458,12 @@ async function xl(el){var f=el.files[0];if(!f)return;var rows;
   else{var np={id:nid++,cat:/جنط|جنوط|rim|wheel/i.test(ty)?'rim':(/بطار|battery/.test(ty)||/امبير|أمبير|amp/i.test(sz))?'bat':'tire',brand:b,size:sz,year:isNaN(yr)?0:yr,old:isNaN(old)?0:old,price:pr,qty:isNaN(qt)?0:qt,hidden:false,extra:ds,seg:sg,img:''};tch[np.id]=1;P.push(np);a++}});
  save();render();toast(u+a?'اتحدث '+u+' · اتضاف '+a+(sk?' · اتخطى '+sk+' صف ناقص':'')+(amb?' · '+amb+' صف مبهم (نفس الماركة والمقاس بأكتر من نسخة)':''):'مفيش صفوف صالحة، اتأكد من الماركة والمقاس والسعر')}
 var delO=null,delAll=false;
-async function rmOrder(o){if(o.code&&o.st!='تم التسليم')freeCode(o);if(o.deducted&&o.st!='ملغي')stockAdj(o.lines,1);
- if(MODE!='all'&&FB){var k='orders/'+o.id;delete snap[k];await FB.F.deleteDoc(FB.F.doc(FB.db,k));try{await FB.F.deleteDoc(FB.F.doc(FB.db,'tracks',o.id+'_'+o.phone))}catch(e){console.error(e)}}}
+var DELD={};
+async function rmOrder(o){DELD[o.id]=1;O=O.filter(function(x){return x.id!=o.id});
+ try{if(o.code&&o.st!='تم التسليم')freeCode(o);if(o.deducted&&o.st!='ملغي')stockAdj(o.lines,1);
+  if(MODE!='all'&&FB){var k='orders/'+o.id;delete snap[k];await FB.F.deleteDoc(FB.F.doc(FB.db,k));try{await FB.F.deleteDoc(FB.F.doc(FB.db,'tracks',o.id+'_'+o.phone))}catch(e){console.error(e)}}}
+ catch(e){delete DELD[o.id];O.push(o);throw e}
+ setTimeout(function(){delete DELD[o.id]},20000)}
 async function delOrd(id){if(delO!=id){delO=id;ol2();return}delO=null;var o=O.find(function(x){return x.id==id});if(!o)return;
  try{await rmOrder(o);O=O.filter(function(x){return x.id!=id});if(MODE=='all')save();toast('تم حذف الأوردر');render()}catch(e){toast('تعذر الحذف ('+(e.code||e.message)+')');console.error(e)}}
 async function delAllOrd(){if(!delAll){delAll=true;render();return}delAll=false;var l=O.slice();
@@ -480,7 +484,7 @@ function curEmail(){return FB&&FB.auth.currentUser?FB.auth.currentUser.email:'�
 function errShow(e){var b=document.getElementById('errbar');b.textContent='⚠ الحفظ مش شغال ('+(e&&(e.code||e.message)||'خطأ')+') · الحساب الحالي: '+curEmail()+' · تأكد من رابط جوجل شيت وكلمة المرور';b.style.display='block'}
 function errHide(){document.getElementById('errbar').style.display='none'}
 async function testWrite(){failUntil=0;try{await FB.F.setDoc(FB.F.doc(FB.db,'settings','ping'),{t:Date.now()});errHide();toast('الحفظ شغال ✓ · الحساب: '+curEmail())}catch(e){errShow(e);console.error(e)}}
-var VER='v34',DIAG='',WA_FIXED='01013126988';
+var VER='v35',DIAG='',WA_FIXED='01013126988';
 function pendingCount(){var m=items(),n=0;Object.keys(m).forEach(function(k){if(snap[k]!==JSON.stringify(m[k]))n++});Object.keys(snap).forEach(function(k){if(/^(products|codes|logos)\//.test(k)&&!(k in m))n++});return n}
 async function diag(){var F=FB.F,db=FB.db,L=['الإصدار: '+VER,'الحساب: '+curEmail(),'المشروع: '+FBCFG.projectId];
  try{var ps=await F.getDocs(F.collection(db,'products'));L.push('منتجات في القاعدة: '+ps.docs.length+' | في الصفحة: '+P.length)}catch(e){L.push('قراءة المنتجات فشلت: '+(e.code||e.message))}
